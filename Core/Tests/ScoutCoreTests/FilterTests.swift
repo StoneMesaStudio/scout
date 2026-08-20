@@ -203,3 +203,64 @@ private func folder(_ path: String, modified: Date? = nil) -> SearchResult {
         #expect(!SearchLane.mail.hasScopes)
     }
 }
+
+@Suite struct ContactIndexTests {
+
+    private func contact(_ name: String, organization: String? = nil, phone: String? = nil, email: String? = nil) -> ContactHit {
+        ContactHit(identifier: name, name: name, organization: organization, phone: phone, email: email)
+    }
+
+    private var index: ContactIndex {
+        ContactIndex(contacts: [
+            contact("Garcia Jose", organization: "Rescue 5 EMT-B"),
+            contact("Rossi Joseph"),
+            contact("Joseph 10 Juniper", phone: "1 (505) 555-0142"),
+            contact("Carter Derek", organization: "Lakeside Surgery"),
+            contact("Joyce Allen"),
+            contact("Miller Joan", email: "joan@example.com"),
+            contact("ABC Plumbing", email: "jose@example.com"),
+        ])
+    }
+
+    @Test func onlyNamesThatActuallyContainTheQueryComeBack() {
+        // Apple's own name predicate returned Joan, John and Joyce for "Jose" — it matches names
+        // that merely sound alike — while missing the actual Joses.
+        let names = index.search("Jose").map(\.name)
+        #expect(names.contains("Garcia Jose"))
+        #expect(names.contains("Rossi Joseph"))
+        #expect(!names.contains("Miller Joan"))
+        #expect(!names.contains("Carter Derek"))
+        #expect(!names.contains("Joyce Allen"))
+    }
+
+    @Test func namesLeadOverEverythingElse() {
+        // Both Joses match a whole word of their name, so they tie and sort by name — either
+        // order is right, but they both belong above a company or an address match.
+        let top = index.search("Jose").prefix(2).map(\.name)
+        #expect(top.contains("Garcia Jose"))
+        #expect(top.contains("Joseph 10 Juniper"))
+    }
+
+    @Test func anEmailAddressCountsButRanksBelowANameOrCompany() {
+        // ABC Plumbing only matches through its address, so it comes last.
+        #expect(index.search("Jose").map(\.name).last == "ABC Plumbing")
+    }
+
+    @Test func aCompanyIsSearchableToo() {
+        #expect(index.search("lakeside").map(\.name) == ["Carter Derek"])
+    }
+
+    @Test func partOfAPhoneNumberFindsThePerson() {
+        // Typed without punctuation, the way anyone would remember the last few digits.
+        #expect(index.search("5550142").map(\.name) == ["Joseph 10 Juniper"])
+    }
+
+    @Test func oneLetterIsNotASearch() {
+        #expect(index.search("J").isEmpty)
+    }
+
+    @Test func accentsAndCaseDoNotMatter() {
+        let index = ContactIndex(contacts: [contact("José Moreno")])
+        #expect(index.search("jose").count == 1)
+    }
+}
