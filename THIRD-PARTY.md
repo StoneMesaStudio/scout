@@ -43,9 +43,17 @@ login Keychain on the Mac that makes releases, as **"Private key for signing Spa
 the public half is `SUPublicEDKey` in the app's Info.plist, and every copy of Scout already out
 there checks against it.
 
-**It cannot be replaced without abandoning everyone already running Scout.** A new key means every
-existing copy refuses every future update, and each person has to notice and download the app again
-by hand. The login keychain is not synced to iCloud, so it goes with the Mac.
+**A lost key can be replaced, once, at the next release** (found 20 Dec 2026, in Sparkle 2.9.6's own check,
+`SUUpdateValidator.m`). An installed copy accepts an update when the old update key matches, **or** when the new app
+carries the same Apple signature (Developer ID team `RD59TDS75G`) and its disk image is signed with the key in the NEW
+app's `SUPublicEDKey`. So never change the update key and the Apple signing team in one release. This holds while
+`SUVerifyUpdateBeforeExtraction` and `SURequireSignedFeed` are absent from Scout's Info.plist, as in 1.0.9.
+
+**The key below is lost.** It stayed in the old MacBook Air's login Keychain, the Air is erased, and no password John has
+opens the copy on this Mac (`~/Library/Keychains/login_renamed_1.keychain-db`). The next release needs a new key, made with
+John's yes: `generate_keys --account studio.stonemesa.scout`, the new public half in `App/Support/Info.plist`, and a copy in
+`~/Development/Support/Records`. Watch one copy go from 1.0.9 to that release before announcing it. The login Keychain is not
+synced to iCloud, so it goes with the Mac.
 
 The tool lives in the resolved package, which is derived data and can be deleted at any time — it
 comes back with `xcodebuild -resolvePackageDependencies`:
